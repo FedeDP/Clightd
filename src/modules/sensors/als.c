@@ -14,7 +14,7 @@ typedef enum { ALS_IIO_BUFFER, ALS_IIO_POLL, ALS_IIO_MAX } als_iio_types;
 typedef struct als_device {
     struct udev_device *dev;
     const char *attr_name[ALS_IIO_MAX];
-    double (*capture[ALS_IIO_MAX])(struct als_device *als,  double *pct, const int num_captures, int interval);
+    double (*capture[ALS_IIO_MAX])(struct als_device *als,  double *pct, const int num_captures, int interval, int raw);
 } als_device_t;
 
 SENSOR(ALS_NAME);
@@ -26,7 +26,7 @@ static const char *scale_names[] = { "in_illuminance_scale", "in_intensity_scale
 
 static struct udev_monitor *mon;
 
-static double iio_poll_capture(struct als_device *als, double *pct, const int num_captures, int interval) {
+static double iio_poll_capture(struct als_device *als, double *pct, const int num_captures, int interval, int raw) {
     const char *syspath = udev_device_get_syspath(als->dev);
     
     INFO("[IIO-POLL] Start capture: '%s' syspath.\n", syspath);
@@ -51,7 +51,7 @@ static double iio_poll_capture(struct als_device *als, double *pct, const int nu
         if (val) {
             double illuminance = atof(val) * scale;
             ctr++;
-            pct[i] = compute_value(illuminance);
+            pct[i] = compute_value(illuminance, raw);
             INFO("[IIO-POLL] Pct[%d] = %lf\n", i, pct[i]);
         }
         udev_device_unref(non_cached_dev);
@@ -60,7 +60,7 @@ static double iio_poll_capture(struct als_device *als, double *pct, const int nu
     return ctr;
 }
 
-static double iio_buffer_capture(struct als_device *als, double *pct, const int num_captures, int interval) {
+static double iio_buffer_capture(struct als_device *als, double *pct, const int num_captures, int interval, int raw) {
     int ctr = 0;
         
     const char *sysname = udev_device_get_sysname(als->dev);
@@ -144,7 +144,7 @@ static double iio_buffer_capture(struct als_device *als, double *pct, const int 
                 INFO("[IIO-BUF] Read %ld\n", val);
                 double illuminance = (double)val * scale;
                 ctr++;
-                pct[i] = compute_value(illuminance);
+                pct[i] = compute_value(illuminance, raw);
                 INFO("[IIO-BUF] Pct[%d] = %lf\n", i, pct[i]);
             }
         }
@@ -238,15 +238,15 @@ static void destroy_monitor(void) {
 }
 
 static int capture(void *dev, double *pct, const int num_captures, char *settings) {
-    int interval;
-    parse_settings(settings, &interval);
+    int interval, raw;
+    parse_settings(settings, &interval, &raw);
 
     als_device_t *als = (als_device_t *)dev;
     int ret = 0;
     // Try buffer then poll methods, if both are available
     for (int i = 0; i < ALS_IIO_MAX && ret == 0; i++) {
         if (als->capture[i]) {
-            ret = als->capture[i](als, pct, num_captures, interval);
+            ret = als->capture[i](als, pct, num_captures, interval, raw);
         }
     }
     return ret;

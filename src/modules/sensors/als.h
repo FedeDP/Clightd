@@ -9,7 +9,11 @@
 #define ALS_ILL_MAX         100000  // Direct sunlight
 #define ALS_ILL_MIN         1       // Pitch black
 
-static inline double compute_value(double illuminance) {
+static inline double compute_value(double illuminance, int raw) {
+    /* Raw mode: return scaled illuminance (lux) as is; only negatives are clamped */
+    if (raw) {
+        return illuminance < 0 ? 0 : illuminance;
+    }
     if (illuminance > ALS_ILL_MAX) {
         illuminance = ALS_ILL_MAX;
     } else if (illuminance < ALS_ILL_MIN) {
@@ -18,12 +22,13 @@ static inline double compute_value(double illuminance) {
     return log10(illuminance) / log10(ALS_ILL_MAX);
 }
 
-static inline void parse_settings(char *settings, int *interval) {
-    const char opts[] = { 'i' };
-    int *vals[] = { interval };
+static inline void parse_settings(char *settings, int *interval, int *raw) {
+    const char opts[] = { 'i', 'r' };
+    int *vals[] = { interval, raw };
 
     /* Default value */
     *interval = ALS_INTERVAL;
+    *raw = 0;
 
     if (settings && settings[0] != '\0') {
         char *token; 
@@ -55,5 +60,9 @@ static inline void parse_settings(char *settings, int *interval) {
     if (*interval < 0 || *interval > 1000) {
         fprintf(stderr, "Wrong interval value. Resetting default.\n");
         *interval = ALS_INTERVAL;
+    }
+    if (*raw != 0 && *raw != 1) {
+        fprintf(stderr, "Wrong raw value. Resetting default.\n");
+        *raw = 0;
     }
 }
