@@ -327,8 +327,8 @@ static int destroy_usb_device(void) {
 }
 
 static int capture(void *dev, double *pct, const int num_captures, char *settings) {
-    int interval;
-    parse_settings(settings, &interval);
+    int interval, raw;
+    parse_settings(settings, &interval, &raw);
     int ctr = -ENODEV;
     
     if (state.hdl) {
@@ -340,7 +340,7 @@ static int capture(void *dev, double *pct, const int num_captures, char *setting
                 int trans = 0;
                 libusb_interrupt_transfer(state.hdl, state.rdendp, (unsigned char *) &rpkt, YOCTO_PKT_SIZE, &trans, interval);
                 double illuminance = atof((char *)&rpkt.data[3]);
-                pct[ctr++] = compute_value(illuminance);
+                pct[ctr++] = compute_value(illuminance, raw);
             }
         }
         destroy_usb_device();
